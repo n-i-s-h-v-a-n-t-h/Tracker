@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TaskGrid — Goal & Task Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --accent: #c8f135;
+    --accent2: #f1d835;
+    --text: #f0ede8;
+    --muted: #6b6b6b;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; overflow-x: auto; }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    height: 60px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--bg);
+    z-index: 100;
+    gap: 16px;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px; font-weight: 800; letter-spacing: -0.5px;
+    display: flex; align-items: center; gap: 8px; line-height: 1;
+  }
+  .logo span { background: var(--accent); color: #0f0f0f; padding: 2px 7px; border-radius: 4px; }
+  .month-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; line-height: 1;
+    border-left: 1px solid var(--border); padding-left: 16px;
+  }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+
+  .btn {
+    background: var(--accent); color: #0f0f0f; border: none;
+    padding: 8px 16px; border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: opacity 0.15s; white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-print { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-print:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* GOAL BAR */
+  .goal-bar {
+    display: flex; align-items: center; gap: 20px;
+    padding: 12px 32px; background: var(--surface);
+    border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .goal-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .goal-badge { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--accent); border: 1px solid var(--accent); padding: 2px 8px; border-radius: 20px; letter-spacing: 1px; }
+  .goal-desc { font-size: 13px; color: var(--muted); }
+  .goal-edit-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; transition: color 0.15s; }
+  .goal-edit-btn:hover { color: var(--accent); }
+  .progress-wrap { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .progress-bar { width: 160px; height: 6px; background: var(--border); border-radius: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 10px; transition: width 0.4s ease; }
+  .progress-label { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--accent); min-width: 40px; text-align: right; }
+
+  /* TABLE */
+  .table-wrap { padding: 24px 32px; overflow-x: auto; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 900px; }
+
+  thead th {
+    padding: 0 0 12px; text-align: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted);
+    letter-spacing: 0.5px; font-weight: 400; border-bottom: 1px solid var(--border);
+  }
+  thead th.task-col { text-align: left; width: 240px; padding-left: 4px; }
+  thead th.day-col { width: 52px; }
+  thead th.today-col { color: var(--accent); }
+
+  tbody tr { transition: background 0.15s; }
+  tbody tr:hover td { background: #1e1e1e; }
+  tbody td { border-bottom: 1px solid var(--border); padding: 0; vertical-align: middle; transition: background 0.15s; }
+
+  /* TASK CELL */
+  .task-cell { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 0; min-height: 68px; }
+  .task-photo {
+    width: 50px; height: 50px; border-radius: var(--radius);
+    background: var(--surface2); border: 1.5px dashed var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; overflow: hidden; flex-shrink: 0; position: relative;
+    transition: border-color 0.2s;
+  }
+  .task-photo:hover { border-color: var(--accent); }
+  .task-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--radius) - 1px); }
+  .task-photo .photo-icon { font-size: 16px; opacity: 0.35; }
+  .task-photo input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .task-info { display: flex; flex-direction: column; gap: 3px; }
+  .task-name { font-size: 13.5px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .task-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 0.3px; }
+
+  /* CHECK CELL */
+  .check-cell { text-align: center; padding: 4px; }
+  .check-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1.5px solid var(--border); background: transparent;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative; overflow: hidden;
+  }
+  .check-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: var(--accent); border-radius: 50%;
+    transform: scale(0); transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .check-btn.checked { border-color: var(--accent); }
+  .check-btn.checked::before { transform: scale(1); }
+  .check-icon { position: relative; z-index: 1; font-size: 13px; color: var(--muted); }
+  .check-btn.checked .check-icon { color: #0f0f0f; font-weight: 700; }
+  .check-btn.today-btn:not(.checked) { animation: pulse-ring 2s ease-out infinite; }
+  .today-col-bg { background: rgba(200,241,53,0.04); }
+
+  /* STREAK */
+  .streak-cell { padding: 4px 12px 4px 4px; text-align: right; }
+  .streak-badge { display: inline-flex; align-items: center; gap: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); background: var(--surface2); padding: 3px 8px; border-radius: 20px; }
+  .streak-badge.hot { color: var(--accent2); background: rgba(241,216,53,0.1); }
+
+  /* SECTION */
+  .section-row td { padding: 20px 0 6px; border-bottom: none; }
+  .section-label { font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ADD ROW */
+  .add-row td { padding: 10px 0; border-bottom: none; }
+  .add-task-btn { display: flex; align-items: center; gap: 8px; background: transparent; border: 1.5px dashed var(--border); color: var(--muted); padding: 8px 14px; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+  .add-task-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* STATS */
+  .stats-footer { display: flex; gap: 12px; padding: 20px 32px 32px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 20px; min-width: 120px; }
+  .stat-val { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; color: var(--text); line-height: 1; }
+  .stat-val.green { color: var(--accent); }
+  .stat-key { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 5px; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 28px; width: 400px; max-width: 90vw; }
+  .modal h3 { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; margin-bottom: 18px; }
+  .form-field { margin-bottom: 14px; }
+  .form-field label { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .form-field input, .form-field select, .form-field textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: var(--accent); }
+  .form-field textarea { resize: vertical; min-height: 64px; }
+  .form-field select option { background: var(--surface2); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+
+  /* PHOTO PREVIEW */
+  .photo-preview-label { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; display: block; }
+  .photo-preview-box { width: 100%; height: 100px; border-radius: var(--radius); border: 1.5px dashed var(--border); background: var(--surface2); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; position: relative; transition: border-color 0.2s; }
+  .photo-preview-box:hover { border-color: var(--accent); }
+  .photo-preview-box img { width: 100%; height: 100%; object-fit: cover; }
+  .upload-hint { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; text-align: center; }
+  .photo-preview-box input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  /* ANIMATIONS */
+  @keyframes pulse-ring { 0%{box-shadow:0 0 0 0 rgba(200,241,53,0.35)}70%{box-shadow:0 0 0 6px rgba(200,241,53,0)}100%{box-shadow:0 0 0 0 rgba(200,241,53,0)} }
+  @keyframes pop { 0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)} }
+  .check-btn.pop { animation: pop 0.25s ease; }
+
+  /* PRINT STYLES */
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff !important; color: #111 !important; font-size: 11px; overflow: visible; }
+
+    header { position: static; background: #fff !important; border-bottom: 2px solid #111 !important; padding: 10px 0; }
+    .logo { color: #111 !important; }
+    .logo span { background: #111 !important; color: #fff !important; }
+    .month-label { color: #555 !important; border-left-color: #ccc !important; }
+    .header-right { display: none !important; }
+
+    .goal-bar { background: #f5f5f5 !important; border-bottom: 1px solid #ccc !important; padding: 10px 0; }
+    .goal-title { color: #111 !important; }
+    .goal-badge { color: #333 !important; border-color: #333 !important; }
+    .goal-desc { color: #555 !important; }
+    .goal-edit-btn { display: none !important; }
+    .progress-wrap { display: none !important; }
+
+    .table-wrap { padding: 16px 0; overflow: visible; }
+    table { min-width: unset; border-collapse: collapse; }
+    thead th { color: #333 !important; border-bottom: 2px solid #111 !important; font-size: 9px; padding-bottom: 8px; }
+    thead th.today-col { color: #000 !important; font-weight: 700 !important; }
+    tbody td { border-bottom: 1px solid #ddd !important; }
+    tbody tr:hover td { background: transparent !important; }
+    .section-row td { padding: 12px 0 4px; }
+    .section-label { color: #555 !important; font-size: 9px; }
+    .section-label::after { background: #ccc !important; }
+    .task-cell { min-height: 52px; padding: 6px 8px 6px 0; }
+    .task-photo { border: 1px solid #ccc !important; background: #f5f5f5 !important; }
+    .task-name { color: #111 !important; font-size: 11px; }
+    .task-sub { color: #666 !important; }
+
+    .check-btn { border: 1.5px solid #bbb !important; background: #fff !important; box-shadow: none !important; animation: none !important; width: 26px !important; height: 26px !important; }
+    .check-btn::before { display: none !important; }
+    .check-btn.checked { background: #111 !important; border-color: #111 !important; }
+    .check-icon { color: transparent !important; font-size: 11px !important; }
+    .check-btn.checked .check-icon { color: #fff !important; }
+    .today-col-bg { background: rgba(0,0,0,0.04) !important; }
+    .streak-badge { background: #eee !important; color: #555 !important; }
+    .streak-badge.hot { background: #fef9c3 !important; }
+
+    .add-row { display: none !important; }
+    .stats-footer { border-top: 2px solid #111 !important; padding: 12px 0; }
+    .stat-card { background: #f5f5f5 !important; border: 1px solid #ccc !important; }
+    .stat-val { color: #111 !important; font-size: 20px !important; }
+    .stat-val.green { color: #1a6e00 !important; }
+    .stat-key { color: #555 !important; }
+
+    .print-footer { display: block !important; }
+    .modal-overlay { display: none !important; }
+  }
+
+  .print-footer { display: none; text-align: center; margin-top: 20px; padding-top: 12px; border-top: 1px solid #ddd; font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: #aaa; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">Task<span>Grid</span></div>
+    <div class="month-label" id="monthLabel"></div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-ghost" onclick="openModal()">+ Add Task</button>
+    <button class="btn btn-print" onclick="window.print()">🖨 Print</button>
+    <button class="btn" onclick="exportSummary()">↓ Export</button>
+  </div>
+</header>
+
+<div class="goal-bar">
+  <div class="goal-title">
+    <span id="goalEmoji">🎯</span>
+    <span id="goalName">My Daily Goal Tracker</span>
+    <button class="goal-edit-btn" onclick="openGoalModal()" title="Edit goal">✏️</button>
+    <span class="goal-badge" id="goalBadge">DAILY GOAL</span>
+  </div>
+  <div class="goal-desc" id="goalDesc">Track your tasks, build habits, and achieve your goals — one day at a time.</div>
+  <div class="progress-wrap">
+    <span style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">TODAY</span>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">0%</div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table id="mainTable">
+    <thead id="tableHead"></thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<div class="stats-footer" id="statsFooter"></div>
+<div class="print-footer" id="printFooter"></div>
+
+<!-- ADD TASK MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>Add New Task</h3>
+    <div class="form-field">
+      <label>Task Name</label>
+      <input type="text" id="newTaskName" placeholder="e.g. Review project report" />
+    </div>
+    <div class="form-field">
+      <label>Description (optional)</label>
+      <textarea id="newTaskDesc" placeholder="Brief note about this task…"></textarea>
+    </div>
+    <div class="form-field">
+      <label>Category</label>
+      <select id="newTaskCat">
+        <option value="Health & Fitness">Health &amp; Fitness</option>
+        <option value="Work & Productivity">Work &amp; Productivity</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Learning">Learning</option>
+        <option value="Finance">Finance</option>
+        <option value="Personal">Personal</option>
+        <option value="Cleaning">Cleaning</option>
+        <option value="Inspection">Inspection</option>
+        <option value="Custom">Custom</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <span class="photo-preview-label">📷 Reference Photo — tap to upload from gallery or camera</span>
+      <div class="photo-preview-box" id="modalPhotoBox">
+        <div class="upload-hint">
+          <span style="font-size:28px">🖼️</span>
+          <span>Choose from gallery or take a photo</span>
+        </div>
+        <input type="file" accept="image/*" id="modalPhotoInput" onchange="handleModalPhoto(event)" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" onclick="addTask()">Add Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT GOAL MODAL -->
+<div class="modal-overlay" id="goalModalOverlay">
+  <div class="modal">
+    <h3>Edit Goal Details</h3>
+    <div class="form-field">
+      <label>Goal Name</label>
+      <input type="text" id="editGoalName" placeholder="e.g. Water Dispenser Maintenance" />
+    </div>
+    <div class="form-field">
+      <label>Emoji Icon</label>
+      <input type="text" id="editGoalEmoji" placeholder="e.g. 💧 🏋️ 📚 🏢" maxlength="4" />
+    </div>
+    <div class="form-field">
+      <label>Description</label>
+      <textarea id="editGoalDesc" placeholder="What is this tracker for?"></textarea>
+    </div>
+    <div class="form-field">
+      <label>Badge Label</label>
+      <input type="text" id="editGoalBadge" placeholder="DAILY GOAL / WEEKLY / TEAM TARGET" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeGoalModal()">Cancel</button>
+      <button class="btn" onclick="commitGoal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS_VISIBLE = 14;
+const today = new Date();
+
+function getDateRange() {
+  const dates = [];
+  for (let i = DAYS_VISIBLE - 1; i >= 0; i--) {
+    const d = new Date(today); d.setDate(today.getDate() - i); dates.push(d);
+  }
+  return dates;
+}
+const dates = getDateRange();
+
+let tasks = JSON.parse(localStorage.getItem('tg_tasks') || 'null') || [
+  { id:1, name:"Morning Exercise",    sub:"30 min workout or walk",      cat:"Health & Fitness",    img:null },
+  { id:2, name:"Read 20 Pages",       sub:"Non-fiction / skill building", cat:"Learning",            img:null },
+  { id:3, name:"Review Daily Goals",  sub:"Check today's priority list",  cat:"Work & Productivity", img:null },
+  { id:4, name:"Clean Water Pipe",    sub:"Internal tubing flush",        cat:"Maintenance",         img:null },
+  { id:5, name:"Clean Waste Cup Bin", sub:"Remove & sanitize bin",        cat:"Maintenance",         img:null },
+  { id:6, name:"Change Dispenser Lid",sub:"Replace or wipe lid seal",     cat:"Maintenance",         img:null },
+];
+
+let checks   = JSON.parse(localStorage.getItem('tg_checks') || '{}');
+let goalData = JSON.parse(localStorage.getItem('tg_goal')   || 'null') || {
+  name:"My Daily Goal Tracker", emoji:"🎯",
+  desc:"Track your tasks, build habits, and achieve your goals — one day at a time.",
+  badge:"DAILY GOAL"
+};
+let pendingModalImg = null;
+
+function saveTasks() { localStorage.setItem('tg_tasks', JSON.stringify(tasks)); }
+function saveChecks() { localStorage.setItem('tg_checks', JSON.stringify(checks)); }
+
+function dateKey(d) { return d.toISOString().slice(0,10); }
+function isToday(d) { return dateKey(d) === dateKey(today); }
+function dayLabel(d){ return ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]; }
+
+function buildTable() {
+  const head = document.getElementById('tableHead');
+  const body = document.getElementById('tableBody');
+  head.innerHTML = ''; body.innerHTML = '';
+
+  const hr = document.createElement('tr');
+  const thTask = document.createElement('th');
+  thTask.className = 'task-col'; thTask.textContent = 'TASK / ITEM';
+  hr.appendChild(thTask);
+
+  dates.forEach(d => {
+    const th = document.createElement('th');
+    th.className = 'day-col' + (isToday(d) ? ' today-col' : '');
+    th.innerHTML = `<div>${dayLabel(d)}</div><div style="font-size:13px;font-weight:600;color:${isToday(d)?'var(--accent)':'var(--text)'};margin-top:2px">${d.getDate()}</div>`;
+    hr.appendChild(th);
+  });
+
+  const thStreak = document.createElement('th');
+  thStreak.style.cssText = 'width:80px;text-align:right;padding-right:12px';
+  thStreak.textContent = 'STREAK';
+  hr.appendChild(thStreak);
+  head.appendChild(hr);
+
+  const cats = [...new Set(tasks.map(t => t.cat))];
+  cats.forEach(cat => {
+    const sr = document.createElement('tr');
+    sr.className = 'section-row';
+    const std = document.createElement('td');
+    std.colSpan = dates.length + 2;
+    std.innerHTML = `<div class="section-label">${cat}</div>`;
+    sr.appendChild(std); body.appendChild(sr);
+
+    tasks.filter(t => t.cat === cat).forEach(task => {
+      const tr = document.createElement('tr');
+
+      const td = document.createElement('td');
+      td.innerHTML = `
+        <div class="task-cell">
+          <div class="task-photo" title="Tap to add/change photo">
+            ${task.img ? `<img src="${task.img}" alt="photo"/>` : `<span class="photo-icon">📷</span>`}
+            <input type="file" accept="image/*" onchange="handlePhoto(event,${task.id})" />
+          </div>
+          <div class="task-info">
+            <div class="task-name">${task.name}</div>
+            <div class="task-sub">${task.sub}</div>
+          </div>
+        </div>`;
+      tr.appendChild(td);
+
+      dates.forEach(d => {
+        const dk = dateKey(d);
+        const checked = checks[task.id]?.[dk] || false;
+        const isTdy = isToday(d);
+        const cd = document.createElement('td');
+        cd.className = 'check-cell' + (isTdy ? ' today-col-bg' : '');
+        cd.innerHTML = `<button class="check-btn ${checked?'checked':''} ${isTdy?'today-btn':''}" onclick="toggleCheck(${task.id},'${dk}',this)" title="${d.toDateString()}"><span class="check-icon">${checked?'✓':''}</span></button>`;
+        tr.appendChild(cd);
+      });
+
+      const sc = document.createElement('td');
+      sc.className = 'streak-cell';
+      const streak = calcStreak(task.id);
+      sc.innerHTML = `<div class="streak-badge ${streak>=5?'hot':''}">${streak>=5?'🔥':'📅'} ${streak}d</div>`;
+      tr.appendChild(sc);
+      body.appendChild(tr);
+    });
+  });
+
+  const ar = document.createElement('tr'); ar.className = 'add-row';
+  const atd = document.createElement('td'); atd.colSpan = dates.length + 2;
+  atd.innerHTML = `<button class="add-task-btn" onclick="openModal()">＋ Add new task</button>`;
+  ar.appendChild(atd); body.appendChild(ar);
+
+  updateProgress(); updateStats();
+}
+
+function calcStreak(taskId) {
+  let s = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    if (checks[taskId]?.[dateKey(d)]) s++; else break;
+  }
+  return s;
+}
+
+function toggleCheck(taskId, dk, btn) {
+  if (!checks[taskId]) checks[taskId] = {};
+  checks[taskId][dk] = !checks[taskId][dk];
+  saveChecks();
+  btn.classList.toggle('checked');
+  btn.classList.add('pop');
+  btn.querySelector('.check-icon').textContent = checks[taskId][dk] ? '✓' : '';
+  setTimeout(() => btn.classList.remove('pop'), 250);
+  updateProgress(); updateStats();
+}
+
+function updateProgress() {
+  const tk = dateKey(today), total = tasks.length;
+  const done = tasks.filter(t => checks[t.id]?.[tk]).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = pct + '%';
+}
+
+function updateStats() {
+  const tk = dateKey(today);
+  const todayDone = tasks.filter(t => checks[t.id]?.[tk]).length;
+  const totalChecks = Object.values(checks).reduce((a,b) => a + Object.values(b).filter(Boolean).length, 0);
+  const bestStreak = tasks.length ? Math.max(...tasks.map(t => calcStreak(t.id))) : 0;
+  const rate = tasks.length ? Math.round((todayDone/tasks.length)*100) : 0;
+  document.getElementById('statsFooter').innerHTML = `
+    <div class="stat-card"><div class="stat-val green">${todayDone}/${tasks.length}</div><div class="stat-key">Done Today</div></div>
+    <div class="stat-card"><div class="stat-val">${rate}%</div><div class="stat-key">Today's Rate</div></div>
+    <div class="stat-card"><div class="stat-val">${bestStreak}</div><div class="stat-key">Best Streak</div></div>
+    <div class="stat-card"><div class="stat-val">${totalChecks}</div><div class="stat-key">Total Checks</div></div>
+    <div class="stat-card"><div class="stat-val">${tasks.length}</div><div class="stat-key">Active Tasks</div></div>`;
+}
+
+function handlePhoto(event, taskId) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const task = tasks.find(t => t.id === taskId);
+    if (task) { task.img = e.target.result; saveTasks(); buildTable(); }
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleModalPhoto(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    pendingModalImg = e.target.result;
+    const box = document.getElementById('modalPhotoBox');
+    box.innerHTML = `<img src="${pendingModalImg}" alt="preview"/><input type="file" accept="image/*" onchange="handleModalPhoto(event)"/>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+function openModal() {
+  pendingModalImg = null;
+  document.getElementById('newTaskName').value = '';
+  document.getElementById('newTaskDesc').value = '';
+  document.getElementById('modalPhotoBox').innerHTML = `
+    <div class="upload-hint"><span style="font-size:28px">🖼️</span><span>Choose from gallery or take a photo</span></div>
+    <input type="file" accept="image/*" onchange="handleModalPhoto(event)"/>`;
+  document.getElementById('modalOverlay').classList.add('active');
+  setTimeout(() => document.getElementById('newTaskName').focus(), 50);
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+
+function addTask() {
+  const name = document.getElementById('newTaskName').value.trim();
+  const desc = document.getElementById('newTaskDesc').value.trim();
+  const cat  = document.getElementById('newTaskCat').value;
+  if (!name) { document.getElementById('newTaskName').focus(); return; }
+  const newId = tasks.length ? Math.max(...tasks.map(t => t.id)) + 1 : 1;
+  tasks.push({ id:newId, name, sub:desc||cat, cat, img:pendingModalImg });
+  saveTasks(); closeModal(); buildTable();
+}
+
+function openGoalModal() {
+  document.getElementById('editGoalName').value  = goalData.name;
+  document.getElementById('editGoalEmoji').value = goalData.emoji;
+  document.getElementById('editGoalDesc').value  = goalData.desc;
+  document.getElementById('editGoalBadge').value = goalData.badge;
+  document.getElementById('goalModalOverlay').classList.add('active');
+}
+function closeGoalModal() { document.getElementById('goalModalOverlay').classList.remove('active'); }
+
+function commitGoal() {
+  goalData.name  = document.getElementById('editGoalName').value.trim()  || goalData.name;
+  goalData.emoji = document.getElementById('editGoalEmoji').value.trim() || goalData.emoji;
+  goalData.desc  = document.getElementById('editGoalDesc').value.trim()  || goalData.desc;
+  goalData.badge = document.getElementById('editGoalBadge').value.trim() || goalData.badge;
+  localStorage.setItem('tg_goal', JSON.stringify(goalData));
+  document.getElementById('goalName').textContent  = goalData.name;
+  document.getElementById('goalEmoji').textContent = goalData.emoji;
+  document.getElementById('goalDesc').textContent  = goalData.desc;
+  document.getElementById('goalBadge').textContent = goalData.badge;
+  document.getElementById('printFooter').textContent = `TaskGrid  •  ${goalData.name}  •  Printed: ${today.toDateString()}`;
+  closeGoalModal();
+}
+
+function exportSummary() {
+  const tk = dateKey(today);
+  const lines = [`TaskGrid — ${goalData.name}`, `Exported: ${today.toDateString()}`, '', 'TODAY\'S SUMMARY', '─'.repeat(42)];
+  tasks.forEach(t => {
+    const done = checks[t.id]?.[tk] ? '✓' : '○';
+    lines.push(`${done}  ${t.name}  [${t.cat}]  Streak: ${calcStreak(t.id)}d`);
+  });
+  const blob = new Blob([lines.join('\n')], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `taskgrid-${tk}.txt`;
+  a.click();
+}
+
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target===e.currentTarget) closeModal(); });
+document.getElementById('goalModalOverlay').addEventListener('click', e => { if (e.target===e.currentTarget) closeGoalModal(); });
+
+// Init
+document.getElementById('monthLabel').textContent = today.toLocaleString('default',{month:'long',year:'numeric'}).toUpperCase();
+document.getElementById('goalName').textContent  = goalData.name;
+document.getElementById('goalEmoji').textContent = goalData.emoji;
+document.getElementById('goalDesc').textContent  = goalData.desc;
+document.getElementById('goalBadge').textContent = goalData.badge;
+document.getElementById('printFooter').textContent = `TaskGrid  •  ${goalData.name}  •  Printed: ${today.toDateString()}`;
+buildTable();
+</script>
+</body>
+</html>
